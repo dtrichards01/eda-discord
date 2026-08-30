@@ -1,0 +1,132 @@
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: eda-zscaler-trust-webhook
+  namespace: eda-system
+spec:
+  secretName: eda-zscaler-trust-webhook-tls
+  duration: 2160h
+  renewBefore: 360h
+  dnsNames:
+    - eda-zscaler-trust-webhook
+    - eda-zscaler-trust-webhook.eda-system
+    - eda-zscaler-trust-webhook.eda-system.svc
+    - eda-zscaler-trust-webhook.eda-system.svc.cluster.local
+  issuerRef:
+    name: eda-webhook-issuer
+    kind: Issuer
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: eda-zscaler-trust-webhook
+  namespace: eda-system
+spec:
+  selector:
+    app: eda-zscaler-trust-webhook
+  ports:
+    - name: https
+      port: 443
+      targetPort: 8443
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: eda-zscaler-trust-webhook
+  namespace: eda-system
+  labels:
+    app: eda-zscaler-trust-webhook
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: eda-zscaler-trust-webhook
+  template:
+    metadata:
+      labels:
+        app: eda-zscaler-trust-webhook
+    spec:
+      containers:
+        - name: webhook
+          image: ghcr.io/nokia-eda/core/eda-toolbox:26.4.2
+          imagePullPolicy: IfNotPresent
+          command: ["/bin/bash", "/webhook/start.sh"]
+          envFrom:
+            - configMapRef:
+                name: eda-discord-helper
+                optional: true
+          ports:
+            - containerPort: 8443
+              name: https
+          volumeMounts:
+            - name: webhook
+              mountPath: /webhook
+            - name: tls
+              mountPath: /tls
+              readOnly: true
+            - name: external-proxy-trust
+              mountPath: /etc/ssl/certs/external-proxy-trust.pem
+              subPath: trust-bundle.pem
+              readOnly: true
+          readinessProbe:
+            tcpSocket:
+              port: 8443
+            initialDelaySeconds: 5
+            periodSeconds: 5
+          resources:
+            requests:
+              cpu: 20m
+              memory: 64Mi
+            limits:
+              memory: 256Mi
+      volumes:
+        - name: webhook
+          configMap:
+            name: eda-zscaler-trust-webhook
+            defaultMode: 0755
+        - name: tls
+          secret:
+            secretName: eda-zscaler-trust-webhook-tls
+        - name: external-proxy-trust
+          configMap:
+            name: eda-external-proxy-trust-bundle
+            optional: true
+            items:
+              - key: trust-bundle.pem
+                path: trust-bundle.pem
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: MutatingWebhookConfiguration
+metadata:
+  name: eda-zscaler-trust-webhook
+  annotations:
+    cert-manager.io/inject-ca-from: eda-system/eda-webhook-ca
+webhooks:
+  - name: zscaler-trust.eda.lab
+    admissionReviewVersions: ["v1"]
+    sideEffects: None
+    failurePolicy: Ignore
+    matchPolicy: Equivalent
+    timeoutSeconds: 5
+    clientConfig:
+      service:
+        name: eda-zscaler-trust-webhook
+        namespace: eda-system
+        path: /mutate
+        port: 443
+    namespaceSelector:
+      matchLabels:
+        kubernetes.io/metadata.name: eda-system
+    objectSelector:
+      matchExpressions:
+        - key: eda.nokia.com/app
+          operator: In
+          values:
+            - eda-notifier
+            - eda-discord
+    rules:
+      - apiGroups: [""]
+        apiVersions: ["v1"]
+        operations: ["CREATE"]
+        resources: ["pods"]
+        scope: Namespaced

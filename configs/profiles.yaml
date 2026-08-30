@@ -1,0 +1,16 @@
+# Cluster profiles. Proxy URL is lab infra (k0r4), not a secret.
+wsl:
+  fabric_ns: clab-3-tier-leaf-spine-dcgw
+  context: kind-eda-demo-wsl2
+  ssh: ""
+  http_proxy: ""
+  inject_ssl: true
+  trust_cm: eda-external-proxy-trust-bundle
+
+talos:
+  fabric_ns: clab-srl-leaf-spine-dcgw
+  context: ""
+  ssh: nokia@100.124.186.51
+  http_proxy: http://10.158.100.2:8080
+  inject_ssl: false
+  trust_cm: eda-external-trust-bundle

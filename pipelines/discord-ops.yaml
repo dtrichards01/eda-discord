@@ -1,0 +1,132 @@
+# Discord app — live Bot + slash in the fabric namespace.
+# Placeholder __FABRIC_NS__ is rewritten by scripts/apply_crs.py.
+#
+# One Discord token = one Bot CR across all EDA clusters.
+---
+apiVersion: discord.eda.nokia.com/v1alpha1
+kind: Bot
+metadata:
+  name: eda-ops
+  namespace: __FABRIC_NS__
+spec:
+  serverID: "1292924125613916411"
+  serverDescription: EDA ops guild
+  tokenRef:
+    name: discord-bot-token
+    key: token
+  allowDMs: false
+  allowedChannels:
+    - "1382710922757541971"
+    - "1292924125613916414"
+  presence:
+    status: online
+    activityType: watching
+    text: type /reject
+---
+apiVersion: discord.eda.nokia.com/v1alpha1
+kind: Notification
+metadata:
+  name: deviation-ops
+  namespace: __FABRIC_NS__
+spec:
+  enabled: true
+  botRef: eda-ops
+  description: Deviation details (DeviationAction via slash /reject /accept)
+  channels:
+    - "1382710922757541971"
+  sources:
+    query:
+      title: Configuration deviation
+      color: orange
+      table: .namespace.resources.cr.core_eda_nokia_com.v1.deviation
+      template: |
+        **Unaccepted deviation** `{{ index . "metadata.name" }}`
+        **Node:** `{{ index . "spec.nodeEndpoint" }}`
+        **Path:** `{{ index . "spec.path" }}`
+        **Op:** `{{ index . "spec.operation" }}`
+        **Associated CR:** {{ index . "spec.associatedCrs" }}
+        **Intended (EDA):**
+        ```
+        {{ index . "spec.intendedValues" }}
+        ```
+        **Running (device):**
+        ```
+        {{ index . "spec.runningValues" }}
+        ```
+        **Reject** = restore intended. **Accept** = keep running.
+        Type `/reject` or `/accept` in this channel.
+---
+apiVersion: discord.eda.nokia.com/v1alpha1
+kind: SlashCommand
+metadata:
+  name: accept
+  namespace: __FABRIC_NS__
+spec:
+  botRef: eda-ops
+  description: DeviationAction setAccept (keep running config)
+  ephemeral: false
+  provider:
+    http:
+      method: GET
+      timeout: 45s
+      url: http://127.0.0.1:18080/sc
+---
+apiVersion: discord.eda.nokia.com/v1alpha1
+kind: SlashCommand
+metadata:
+  name: reject
+  namespace: __FABRIC_NS__
+spec:
+  botRef: eda-ops
+  description: DeviationAction reject (restore intended config)
+  ephemeral: false
+  provider:
+    http:
+      method: GET
+      timeout: 45s
+      url: http://127.0.0.1:18080/rc
+---
+apiVersion: discord.eda.nokia.com/v1alpha1
+kind: SlashCommand
+metadata:
+  name: interfaces
+  namespace: __FABRIC_NS__
+spec:
+  botRef: eda-ops
+  description: SRL interfaces — all fields, vertical layout
+  ephemeral: true
+  provider:
+    http:
+      method: GET
+      timeout: 45s
+      url: http://127.0.0.1:18080/pretty?t=if
+---
+apiVersion: discord.eda.nokia.com/v1alpha1
+kind: SlashCommand
+metadata:
+  name: deviations
+  namespace: __FABRIC_NS__
+spec:
+  botRef: eda-ops
+  description: Configuration deviations — all fields, vertical layout
+  ephemeral: true
+  provider:
+    http:
+      method: GET
+      timeout: 45s
+      url: http://127.0.0.1:18080/pretty?t=dev
+---
+apiVersion: discord.eda.nokia.com/v1alpha1
+kind: SlashCommand
+metadata:
+  name: alarms
+  namespace: __FABRIC_NS__
+spec:
+  botRef: eda-ops
+  description: Active alarms — all fields, vertical layout
+  ephemeral: true
+  provider:
+    http:
+      method: GET
+      timeout: 45s
+      url: http://127.0.0.1:18080/pretty?t=alm

@@ -1,0 +1,12 @@
+.env
+.env.*
+secrets/
+*.token
+*.pem
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db
+*.swp
+~$*
+scripts/_*.py

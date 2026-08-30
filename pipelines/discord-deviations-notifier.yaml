@@ -1,0 +1,27 @@
+# Outbound ClusterNotifier (optional). Incoming webhooks cannot carry buttons.
+# Requires ClusterProvider discord-eda-cluster (URI not in git).
+# Enabled false by default — Discord app slash is the reject path.
+---
+apiVersion: notifiers.eda.nokia.com/v1
+kind: ClusterNotifier
+metadata:
+  name: deviations-to-discord
+  namespace: eda-system
+  labels:
+    eda.nokia.com/demo: "true"
+spec:
+  enabled: false
+  description: Disabled — Discord app slash /reject is the reject path
+  providers:
+    - discord-eda-cluster
+  sources:
+    query:
+      title: Configuration deviation
+      color: orange
+      table: .namespace.resources.cr.core_eda_nokia_com.v1.deviation
+      template: |
+        **Unaccepted deviation** `{{ index . "metadata.name" }}`
+        **Node:** `{{ index . "spec.nodeEndpoint" }}`
+        **Path:** `{{ index . "spec.path" }}`
+        **Op:** `{{ index . "spec.operation" }}`
+        This webhook has no buttons. Type `/reject` as **eda chat bot**.
