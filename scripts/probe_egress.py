@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Compare direct vs corporate-proxy reachability of discord.com."""
 import argparse
+import os
 import sys
 from pathlib import Path
 
@@ -18,7 +19,8 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--ssh", default="nokia@100.124.186.51")
     args = ap.parse_args()
-    ssh = ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=20", args.ssh]
+    ssh_bin = os.environ.get("EDA_SSH", "ssh")
+    ssh = [ssh_bin, "-o", "BatchMode=yes", "-o", "ConnectTimeout=20", args.ssh]
     print("direct (no proxy)")
     r = run(ssh + [CURL], check=False)
     sys.stdout.write(r.stdout or r.stderr or "")

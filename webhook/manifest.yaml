@@ -48,9 +48,9 @@ spec:
     spec:
       containers:
         - name: webhook
-          image: ghcr.io/nokia-eda/core/eda-toolbox:26.4.2
+          image: python:3.13-slim
           imagePullPolicy: IfNotPresent
-          command: ["/bin/bash", "/webhook/start.sh"]
+          command: ["python3", "/webhook/server.py"]
           envFrom:
             - configMapRef:
                 name: eda-discord-helper

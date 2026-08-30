@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """kubectl locally or via SSH. Never log secret values."""
+import os
 import subprocess
 import sys
 
@@ -28,7 +29,8 @@ class Kube:
             kubectl += ["--context", self.context]
         kubectl += list(args)
         if self.ssh:
-            return ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=20", self.ssh] + kubectl
+            ssh_bin = os.environ.get("EDA_SSH", "ssh")
+            return [ssh_bin, "-o", "BatchMode=yes", "-o", "ConnectTimeout=20", self.ssh] + kubectl
         return kubectl
 
     def __call__(self, *args, input_text=None, check=True):
