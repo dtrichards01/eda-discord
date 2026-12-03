@@ -15,7 +15,7 @@ loopback `DeviationAction` helper).
 One Discord **application token** = **one** live `Bot` CR. WSL and Talos cannot
 both run `eda-ops` with the same token (guild `/reject` overwrites).
 
-Tech note: [docs/EDA-Discord-Slack-Tech-Note.md](docs/EDA-Discord-Slack-Tech-Note.md) (EDA-CHAT-TN-001).
+Tech note: [docs/EDA-Discord-Slack-Tech-Note.md](docs/EDA-Discord-Slack-Tech-Note.md) (EDA-CHAT-TN-001) — start with **Introduction — what we built**.
 
 ## Layout
 

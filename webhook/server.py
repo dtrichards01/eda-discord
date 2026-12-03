@@ -233,7 +233,10 @@ class Handler(BaseHTTPRequestHandler):
             if patch:
                 print("mutating notifier pod", (obj.get("metadata") or {}).get("name"), flush=True)
         elif app == DISCORD_LABEL:
-            patch = discord_patches_for(obj)
+            # Gateway TLS to discord.com needs the Zscaler CA on WSL; Talos
+            # also gets HTTPS_PROXY from discord_patches_for / proxy_env_vars.
+            patch = ssl_patches_for(obj)
+            patch.extend(discord_patches_for(obj))
             if patch:
                 print("mutating discord pod", (obj.get("metadata") or {}).get("name"), flush=True)
         resp = {

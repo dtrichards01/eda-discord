@@ -42,6 +42,61 @@ def unix(path: Path) -> str:
     return path.read_text(encoding="utf-8").replace("\r\n", "\n").replace("\r", "\n")
 
 
+def _external_cert_count(k):
+    import json
+
+    r = k("get", "cm", "eda-external-trust-bundle", "-n", NS, "-o", "json", check=False)
+    if r.returncode:
+        return 0
+    pem = (json.loads(r.stdout).get("data") or {}).get("trust-bundle.pem") or ""
+    return pem.count("BEGIN CERTIFICATE")
+
+
+def publish_external_zscaler_ca(k):
+    """Discord Gateway uses eda-external-trust-bundle, not SSL_CERT_FILE.
+
+    trust-manager merges ConfigMaps labeled eda.nokia.com/ca=external (key ca.crt).
+    PEM text does not contain the word Zscaler — wait for cert count to rise.
+    """
+    import json
+    import time
+
+    src = k("get", "cm", "eda-zscaler-shadow-ca", "-n", NS, "-o", "json", check=False)
+    if src.returncode:
+        print("skip external zscaler ca (no eda-zscaler-shadow-ca)")
+        return
+    pem = ((json.loads(src.stdout).get("data") or {}).get("shadow-trust-bundle.pem") or "").strip()
+    if not pem:
+        print("skip external zscaler ca (empty pem)")
+        return
+    if not pem.endswith("\n"):
+        pem += "\n"
+    before = _external_cert_count(k)
+    print("apply eda-zscaler-external-ca (Discord Gateway / eda-external-trust-bundle)")
+    k.apply(
+        json.dumps(
+            {
+                "apiVersion": "v1",
+                "kind": "ConfigMap",
+                "metadata": {
+                    "name": "eda-zscaler-external-ca",
+                    "namespace": NS,
+                    "labels": {"eda.nokia.com/ca": "external"},
+                },
+                "data": {"ca.crt": pem},
+            }
+        )
+    )
+    for i in range(20):
+        n = _external_cert_count(k)
+        if n > before or (n >= 143 and i >= 2):
+            print("external bundle certs %s -> %s" % (before, n))
+            return
+        print("  wait external bundle", i, "certs", n)
+        time.sleep(2)
+    print("WARN: eda-external-trust-bundle cert count did not rise (was %s)" % before)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--profile", choices=sorted(PROFILES), required=True)
@@ -70,6 +125,8 @@ def main():
         "apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: %s\n  namespace: %s\n%s\n"
         % (HELPER_CM, NS, "\n".join(data_lines))
     )
+    if args.profile == "wsl":
+        publish_external_zscaler_ca(k)
 
     from_args = ["create", "configmap", "eda-zscaler-trust-webhook", "-n", NS]
     # Remote clusters: stream files via kubectl create --from-file is local-path only.

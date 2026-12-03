@@ -7,7 +7,7 @@
 | **Status** | Lab tech note |
 | **Scope** | Outbound ClusterNotifier (Discord/Slack webhooks), inbound Discord app (`discord.eda.nokia.com` v7), Accept/Reject from chat, Zscaler/Kind localhost:9443 |
 | **EDA release** | 26.8.1 |
-| **Last updated** | 2026-08-30 |
+| **Last updated** | 2026-09-18 |
 | **Canonical repo** | https://github.com/dtrichards01/eda-discord |
 | **Labs** | **#3 WSL** `kind-eda-demo-wsl2` (`https://127.0.0.1:9443`); **#2 Talos** SSH `nokia@100.124.186.51` (`https://100.124.186.55/`) |
 | **YAML** | this repo `pipelines/` (lab copies also under `netbox-eda-lab/pipelines/`) |
@@ -26,8 +26,25 @@ EDA can **push** alarms and query rows to a chat tool, and (with the Discord app
 
 ---
 
+## Introduction — what we built
+
+This lab puts EDA day-2 ops in Discord so an operator can see drift and close it without the UI. EDA 26.8.1. Live Gateway is **#3 WSL**. Proven September 2026: `/reject` restored `leaf-1` `ethernet-1/1` intended `enable`.
+
+**Outbound (ClusterNotifier).** Disable a leaf interface and alarms plus a deviation card land in `#alarms-events-dcf`. Those webhook cards have no buttons — they are a firehose, not an operator.
+
+**Inbound (Discord app `eda-ops`).** Store app `discord.eda.nokia.com` v7. Three CRs in the fabric namespace: `Bot`, `Notification`, `SlashCommand`. Slash `/alarms-summary` (native card), `/deviations` `/interfaces` `/alarms` (pretty EQL via helper `/pretty` — Nokia `provider.eql` is an ASCII dump with no template), `/reject` `/accept` (helper writes `DeviationAction`).
+
+**Why a helper.** Discord HTTP actions cannot attach EDA auth. Notification callback buttons encode the whole row and hit Discord’s 100-character `custom_id` limit (**400**). `deviation_action.py` listens on `127.0.0.1:18080` in the Discord pod: password-grant, POST `DeviationAction`, short `/rc` `/sc` routes.
+
+**Why a webhook, not a Deployment patch.** Derived Apps revert `kubectl patch` in about three minutes. A mutating webhook injects Zscaler CA (WSL) or `HTTPS_PROXY` (Talos) on Pod CREATE. Discord’s Go Gateway uses `eda-external-trust-bundle` (`eda.nokia.com/ca=external`); it ignores `SSL_CERT_FILE`. `eda-ops` **CONNECTED=true** on WSL after 2026-09-01. One Discord application token = one live `Bot` CR. WSL owns the token; Talos plumbing works through the corporate proxy but must not run a second Bot with the same token.
+
+**Not in this work.** Slack slash or buttons (outbound webhook only, paused). Dual-live WSL + Talos on the same token (guild `/reject` overwrites). MCP chat (`eda-mcp`) and the live alarm OSS WebSocket (`eda-alarm-watch`).
+
+---
+
 ## Table of contents
 
+0. [Introduction — what we built](#introduction--what-we-built)
 1. [Two integrations (do not conflate them)](#1-two-integrations-do-not-conflate-them)
 2. [Lab inventory](#2-lab-inventory)
 3. [Guidelines — Discord](#3-guidelines--discord)
